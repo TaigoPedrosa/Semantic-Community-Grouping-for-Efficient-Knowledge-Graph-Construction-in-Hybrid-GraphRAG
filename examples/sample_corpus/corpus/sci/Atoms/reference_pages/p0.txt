@@ -1,0 +1,23 @@
+# Atomic Structure — Introduction
+
+An atom is the fundamental unit of matter that defines a chemical element.
+Each atom consists of a dense nucleus surrounded by a cloud of electrons.
+The study of atomic structure underpins all of modern chemistry and physics.
+
+## The Nucleus
+
+The nucleus contains protons and neutrons bound together by the strong nuclear force.
+Protons carry positive charge and determine the atomic number of an element.
+Neutrons add mass without changing charge and can vary in count to form isotopes.
+
+## Electron Configuration
+
+Electrons occupy discrete energy levels arranged in shells around the nucleus.
+The outermost shell, called the valence shell, governs chemical bonding behavior.
+Elements in the same periodic group share valence electron configurations.
+
+## Quantum Model
+
+The Bohr model was superseded by quantum mechanics which describes electrons as wave functions.
+Orbitals represent probability distributions rather than fixed circular paths.
+The four quantum numbers fully characterize each electron's state in an atom.

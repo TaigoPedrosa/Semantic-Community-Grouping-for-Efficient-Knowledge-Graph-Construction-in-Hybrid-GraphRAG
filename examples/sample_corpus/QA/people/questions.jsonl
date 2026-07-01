@@ -1,0 +1,2 @@
+{"question": "Where was Alice Johnson born?", "question_type": ["single-fact"], "answer": "Portland, Oregon", "gold_statements": ["Alice Johnson was born in Portland, Oregon."], "ref_urls": []}
+{"question": "Summarize Alice Johnson's career trajectory.", "question_type": "summary", "answer": "Alice moved from startup engineer to research lab founder.", "gold_statements": ["Alice joined a startup after MIT.", "She founded her own research lab in 2010."], "ref_urls": []}

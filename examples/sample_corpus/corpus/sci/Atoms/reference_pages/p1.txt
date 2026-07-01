@@ -1,0 +1,23 @@
+# Atomic Reactions and Bonding
+
+Atoms interact through chemical and nuclear reactions to form compounds and release energy.
+Chemical reactions involve rearrangement of electrons while nuclear reactions alter the nucleus.
+Both types obey conservation laws for mass-energy, charge, and baryon number.
+
+## Ionic Bonding
+
+Ionic bonds form when one atom transfers electrons to another creating oppositely charged ions.
+Sodium chloride is a classic example where sodium donates one electron to chlorine.
+The resulting electrostatic attraction holds the crystal lattice together.
+
+## Covalent Bonding
+
+Covalent bonds arise when atoms share electron pairs to achieve stable configurations.
+Water molecules form through covalent bonds between oxygen and two hydrogen atoms.
+Bond strength and length depend on the number of shared pairs and atomic radii.
+
+## Nuclear Reactions
+
+Fission splits heavy nuclei releasing enormous energy as in uranium reactors.
+Fusion combines light nuclei and powers stars including our own Sun.
+Radioactive decay transforms unstable isotopes emitting alpha, beta, or gamma radiation.

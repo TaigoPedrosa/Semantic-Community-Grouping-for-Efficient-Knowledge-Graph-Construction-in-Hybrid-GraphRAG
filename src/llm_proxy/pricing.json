@@ -1,0 +1,10 @@
+{
+  "_comment": "USD per 1K tokens. Set accurate values per model; a model with null/missing rates logs tokens with a null cost. Edit then `docker compose restart llm-proxy`.",
+  "gpt-4o-mini": {"input_per_1k": 0.00015, "output_per_1k": 0.0006},
+  "gpt-5-mini": {"input_per_1k": 0.00025, "output_per_1k": 0.002},
+  "gpt-5.4-nano": {"input_per_1k": 0.0002, "output_per_1k": 0.00125},
+  "gpt-5.4-mini": {"input_per_1k": 0.00075, "output_per_1k": 0.0045},
+  "gpt-5.4": {"input_per_1k": 0.0025, "output_per_1k": 0.015},
+  "gpt-5.5": {"input_per_1k": 0.005, "output_per_1k": 0.03},
+  "text-embedding-3-small": {"input_per_1k": 0.00002, "output_per_1k": 0.0}
+}

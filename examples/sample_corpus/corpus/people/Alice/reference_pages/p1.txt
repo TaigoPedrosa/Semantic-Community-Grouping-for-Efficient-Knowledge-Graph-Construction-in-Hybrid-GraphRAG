@@ -1,0 +1,23 @@
+# Alice Johnson — Research Career
+
+Alice founded her own research lab in 2010 after leaving the startup world.
+The lab specialized in knowledge graph construction and natural language processing.
+She secured funding from three major technology foundations in the first year.
+
+## Key Publications
+
+Her landmark paper on graph embeddings attracted over two thousand citations.
+She collaborated with universities across Europe and North America on joint projects.
+The work led to a widely-used open-source library for semantic search.
+
+## Awards and Recognition
+
+Alice received the ACM Grace Hopper Award in 2018 for her contributions to computing.
+She was named to MIT Technology Review's Innovators Under 40 list twice.
+Her biography was featured in a popular science magazine read worldwide.
+
+## Personal Life
+
+Outside work Alice is an avid mountaineer and has climbed peaks on four continents.
+She is married with two children and volunteers as a mentor for young women in STEM.
+Alice often speaks at conferences about balancing research with family life.

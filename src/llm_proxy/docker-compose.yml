@@ -1,0 +1,31 @@
+services:
+  llm-proxy:
+    build: .
+    container_name: llm-proxy
+    ports:
+      - "8080:8080"
+    env_file:
+      # Optional single project-wide .env at the repo root (copy from ../../.env.example).
+      # Supplies OPENAI_API_KEY and optional PROXY_* overrides. Not required: you may
+      # instead pass OPENAI_API_KEY via the shell environment (see the passthrough below).
+      - path: ../../.env
+        required: false
+    environment:
+      - UPSTREAM_BASE_URL=https://api.openai.com   # explicit, overrides env_file to avoid proxy loops
+      - STRIP_PARAMS=temperature
+      - CACHE_ENABLED=1
+      - PROXY_DB=/data/llm_proxy.db
+      - PRICING_PATH=/app/pricing.json
+      - PROXY_MAX_CONCURRENCY=64    # single global cap on concurrent upstream calls (all clients)
+      - PROXY_UPSTREAM_TIMEOUT=180  # fail a hung upstream call fast -> client retries
+      - FLEX_MODELS=gpt-5-mini      # route the judge through OpenAI flex (~50% cheaper, queued)
+      - PROXY_FLEX_TIMEOUT=900      # flex calls can sit queued for minutes -> longer timeout
+      # Passthrough: if OPENAI_API_KEY is set in the shell it overrides the .env value;
+      # if unset here, the value from env_file (if any) is kept.
+      - OPENAI_API_KEY
+    volumes:
+      # SQLite cache + audit log (host-readable). Override PROXY_DATA_DIR in .env to point at an
+      # existing cache directory (e.g. a previous run's data/) and reuse its cached responses.
+      - ${PROXY_DATA_DIR:-./data}:/data
+      - ./pricing.json:/app/pricing.json:ro # edit pricing without rebuilding the image
+    restart: unless-stopped

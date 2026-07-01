@@ -1,0 +1,41 @@
+[project]
+name = "scg"
+version = "0.1.0"
+description = "Semantic Community Grouping for Efficient Knowledge Graph Construction in Hybrid GraphRAG"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pyspark>=3.5,<4",
+    "numpy",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "pydantic>=2",
+    "openai>=2.43",
+    "tenacity>=8.2",
+    "tiktoken>=0.13",
+    "scikit-learn>=1.4",
+    "umap-learn>=0.5",
+    "pynndescent>=0.6",
+    "hdbscan>=0.8",
+    "setuptools>=82.0.1",
+    "python-dotenv>=1.2.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff"]
+
+[project.scripts]
+scg-pipeline = "scg.spark.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["scg*"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

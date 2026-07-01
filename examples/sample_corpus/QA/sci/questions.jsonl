@@ -1,0 +1,2 @@
+{"question": "What determines the atomic number of an element?", "question_type": "single-fact", "answer": "The number of protons", "gold_statements": ["Protons carry positive charge and determine the atomic number."], "ref_urls": []}
+{"question": "Summarize the main types of chemical bonding.", "question_type": "summary", "answer": "Ionic and covalent bonding differ in electron transfer vs sharing.", "gold_statements": ["Ionic bonds involve electron transfer.", "Covalent bonds involve electron sharing."], "ref_urls": []}

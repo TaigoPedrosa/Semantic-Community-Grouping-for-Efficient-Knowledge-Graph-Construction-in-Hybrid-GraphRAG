@@ -1,0 +1,36 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+**/.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# --- Environment / secrets ---
+.env
+**/.env
+
+# --- LLM proxy cache + audit store ---
+src/llm_proxy/data/
+
+# --- Pipeline outputs ---
+runs/
+*.parquet
+_SUCCESS
+
+# --- Benchmark data (downloaded separately; not redistributed) ---
+benchmark/
+
+# --- LaTeX build artifacts ---
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+
+# Keep the compiled top-level paper.pdf tracked (do not ignore it).

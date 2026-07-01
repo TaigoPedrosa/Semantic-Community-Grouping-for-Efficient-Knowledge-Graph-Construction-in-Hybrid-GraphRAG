@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# submit_cluster.sh.example — Template for spark-submit to a standalone cluster.
+#
+# The code lives in src/ as a single importable package, scg (scg.engine holds the
+# KG-construction engine, scg.spark holds the Spark DAG). Workers need the whole
+# package, which is shipped via the mechanisms below.
+#
+# ─── Prerequisites ───────────────────────────────────────────────────────────
+#
+# 1. Pack a self-contained Python environment that includes all venv deps
+#    (umap-learn, hdbscan, openai, pydantic, etc.):
+#
+#       uv sync
+#       pip install venv-pack      # if not already installed
+#       venv-pack -p .venv -o scg-env.tar.gz
+#
+#    This produces scg-env.tar.gz (~200-400 MB) which Spark distributes
+#    to each worker node. Workers unpack it into a local directory called
+#    "env" (the alias after #).
+#
+# 2. Package the scg package so workers can import it. Zip it with the package
+#    directory at the archive root:
+#
+#       (cd src && zip -r ../scg_packages.zip scg)
+#
+#    PYTHONPATH on workers is set to include the unpacked zip root, which then
+#    contains scg/ and makes `import scg...` work.
+#
+# 3. LLM proxy reachability: all executor nodes must be able to reach the proxy
+#    at the URL stored in SparkPipelineConfig.proxy_base_url (default:
+#    http://localhost:8080/v1). On a cluster you need:
+#      - A proxy instance reachable from workers (e.g. the driver node IP), OR
+#      - Each worker runs its own sidecar proxy (Docker/systemd unit).
+#    Start the proxy with: cd src/llm_proxy && docker compose up -d
+#    (set OPENAI_API_KEY in the project-wide root .env — see .env.example)
+#    Then set --conf spark.executorEnv.LLM_PROXY_URL=http://<driver-ip>:8080/v1
+#
+# 4. Optional: WildGraphBench corpus for scoring.
+#    Download to benchmark/wildgraphbench/repo/ or set WGB_DIR env var.
+#    Dataset: https://huggingface.co/datasets/Bstwpy/WildGraphBench
+#    Repo:    https://github.com/BstWPY/WildGraphBench
+#
+# ─── Submit command ──────────────────────────────────────────────────────────
+
+SPARK_MASTER="${SPARK_MASTER:-spark://your-master:7077}"
+CORPUS_DIR="${CORPUS_DIR:-/shared/corpus}"
+OUT_DIR="${OUT_DIR:-/shared/output}"
+VENV_ARCHIVE="scg-env.tar.gz"
+PYFILES="scg_packages.zip"
+
+spark-submit \
+    --master "${SPARK_MASTER}" \
+    \
+    --archives "${VENV_ARCHIVE}#env" \
+    --conf "spark.executorEnv.PYSPARK_PYTHON=./env/bin/python" \
+    --conf "spark.yarn.appMasterEnv.PYSPARK_PYTHON=./env/bin/python" \
+    \
+    --py-files "${PYFILES}" \
+    \
+    --conf "spark.executorEnv.PYTHONPATH=." \
+    \
+    --conf "spark.executorEnv.WGB_DIR=${WGB_DIR:-}" \
+    \
+    --conf "spark.sql.shuffle.partitions=128" \
+    --driver-memory 4g \
+    --executor-memory 8g \
+    --executor-cores 4 \
+    \
+    src/scg/spark/cli.py \
+        --corpus "${CORPUS_DIR}" \
+        --out "${OUT_DIR}" \
+        --master "${SPARK_MASTER}"
+
+# ─── Notes ───────────────────────────────────────────────────────────────────
+#
+# * Replace spark://your-master:7077 with your actual cluster master URL, or
+#   use yarn / k8s as the master string.
+# * PYTHONPATH="." works because scg_packages.zip is extracted to the worker
+#   working directory, making the scg package importable.
+# * ensure_scg_on_path() in src/scg/spark/paths.py adds src/ to sys.path at
+#   runtime; on cluster workers the zip-root "." serves the same role.
+# * For YARN: replace --archives with --files and adjust the unpack alias.
+# * For Kubernetes: use --conf spark.kubernetes.container.image=... instead
+#   of venv-pack and set PYTHONPATH in the image.
+# * External scoring step (after the pipeline finishes):
+#       uv run python scripts/score.py \
+#           --gold "${OUT_DIR}/gold" \
+#           --pred "${OUT_DIR}/predictions" \
+#           --outdir "${OUT_DIR}/scores" \
+#           --model gpt-5-mini
+#   score.py calls the benchmark's tools/eval.py via WGB_VENV_PY (configured
+#   by WGB_DIR or the WGB_DIR env var; see src/scg/engine/eval/wildgraph/paths.py).
