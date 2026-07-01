@@ -1,0 +1,233 @@
+\begin{thebibliography}{}
+
+\bibitem[Auer et~al. 2024]{doc-docling}
+Auer, C., Lysak, M., Nassar, A., et~al. (2024).
+\newblock Docling technical report.
+\newblock arXiv:2408.09869.
+
+\bibitem[Babaei~Giglou et~al. 2023]{kgc-llms4ol}
+Babaei~Giglou, H., D'Souza, J., and Auer, S. (2023).
+\newblock {LLMs4OL}: Large language models for ontology learning.
+\newblock In {\em The Semantic Web -- ISWC 2023}. Springer.
+
+\bibitem[Bai et~al. 2026]{kgc-autoschemakg}
+Bai, J., Fan, W., Hu, Q., et~al. (2026).
+\newblock {AutoSchemaKG}: Autonomous knowledge graph construction through
+  dynamic schema induction from web-scale corpora.
+\newblock In {\em Proceedings of the 64th Annual Meeting of the Association for
+  Computational Linguistics (ACL 2026)}.
+\newblock arXiv:2505.23628.
+
+\bibitem[Bian 2025]{meta-kgc-survey-llm}
+Bian, H. (2025).
+\newblock {LLM}-empowered knowledge graph construction: A survey.
+\newblock arXiv:2510.20345.
+
+\bibitem[Dong et~al. 2026]{gr-youtu-graphrag}
+Dong, J., An, S., Yu, Y., et~al. (2026).
+\newblock {Youtu-GraphRAG}: Vertically unified agents for graph
+  retrieval-augmented complex reasoning.
+\newblock arXiv:2508.19855.
+\newblock Accepted at ICLR 2026.
+
+\bibitem[Duarte et~al. 2024]{doc-lumberchunker}
+Duarte, A.~V., Marques, J., Gra{\c{c}}a, M., Freire, M., Li, L., and Oliveira,
+  A.~L. (2024).
+\newblock {LumberChunker}: Long-form narrative document segmentation.
+\newblock In {\em Findings of the Association for Computational Linguistics:
+  EMNLP 2024}, pages 6473--6486.
+
+\bibitem[Edge et~al. 2024a]{gr-microsoft-graphrag}
+Edge, D., Trinh, H., Cheng, N., Bradley, J., Chao, A., Mody, A., Truitt, S.,
+  and Larson, J. (2024a).
+\newblock From local to global: A graph {RAG} approach to query-focused
+  summarization.
+\newblock arXiv:2404.16130.
+
+\bibitem[Edge et~al. 2024b]{gr-lazygraphrag}
+Edge, D., Trinh, H., and Larson, J. (2024b).
+\newblock {LazyGraphRAG}: Setting a new standard for quality and cost.
+\newblock Microsoft Research Blog.
+\newblock
+  \url{https://www.microsoft.com/en-us/research/blog/lazygraphrag-setting-a-new-standard-for-quality-and-cost/}.
+
+\bibitem[Ghanem and Cruz 2024]{meta-kgc-hallucination-eval}
+Ghanem, H. and Cruz, C. (2024).
+\newblock Enhancing knowledge graph construction: Evaluating with emphasis on
+  hallucination, omission, and graph similarity metrics.
+\newblock In {\em Knowledge Graphs and Semantic Web -- KGSWC 2024}. Springer.
+
+\bibitem[G{\"u}nther et~al. 2024]{doc-late-chunking}
+G{\"u}nther, M., Mohr, I., Williams, D.~J., Wang, B., and Xiao, H. (2024).
+\newblock Late chunking: Contextual chunk embeddings using long-context
+  embedding models.
+\newblock arXiv:2409.04701.
+
+\bibitem[Guo et~al. 2025]{gr-lightrag}
+Guo, Z., Xia, L., Yu, Y., Ao, T., and Huang, C. (2025).
+\newblock {LightRAG}: Simple and fast retrieval-augmented generation.
+\newblock In {\em Findings of the Association for Computational Linguistics:
+  EMNLP 2025}, pages 10746--10761.
+
+\bibitem[Guti{\'e}rrez et~al. 2024]{gr-hipporag}
+Guti{\'e}rrez, B.~J., Shu, Y., Gu, Y., Yasunaga, M., and Su, Y. (2024).
+\newblock {HippoRAG}: Neurobiologically inspired long-term memory for large
+  language models.
+\newblock In {\em Advances in Neural Information Processing Systems 37 (NeurIPS
+  2024)}.
+
+\bibitem[Guti{\'e}rrez et~al. 2025]{gr-hipporag2}
+Guti{\'e}rrez, B.~J., Shu, Y., Qi, W., Zhou, S., and Su, Y. (2025).
+\newblock From {RAG} to memory: Non-parametric continual learning for large
+  language models.
+\newblock In {\em Proceedings of the 42nd International Conference on Machine
+  Learning (ICML 2025)}, volume 267 of {\em PMLR}, pages 21497--21515.
+
+\bibitem[Han et~al. 2025]{meta-graphrag-survey-han}
+Han, H., Wang, Y., Shomer, H., et~al. (2025).
+\newblock Retrieval-augmented generation with graphs ({GraphRAG}).
+\newblock arXiv:2501.00309.
+
+\bibitem[Huang et~al. 2025]{gr-hirag}
+Huang, H., Huang, Y., Yang, J., et~al. (2025).
+\newblock Retrieval-augmented generation with hierarchical knowledge.
+\newblock In {\em Findings of the Association for Computational Linguistics:
+  EMNLP 2025}.
+
+\bibitem[Huguet~Cabot and Navigli 2021]{kgc-rebel}
+Huguet~Cabot, P.-L. and Navigli, R. (2021).
+\newblock {REBEL}: Relation extraction by end-to-end language generation.
+\newblock In {\em Findings of the Association for Computational Linguistics:
+  EMNLP 2021}, pages 2370--2381.
+
+\bibitem[Lairgi et~al. 2024]{kgc-itext2kg}
+Lairgi, Y., Moncla, L., Cazabet, R., Benabdeslem, K., and Cl{\'e}au, P. (2024).
+\newblock {iText2KG}: Incremental knowledge graphs construction using large
+  language models.
+\newblock In {\em Web Information Systems Engineering -- WISE 2024}. Springer.
+
+\bibitem[Lewis et~al. 2020]{gr-rag-lewis}
+Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N.,
+  K{\"u}ttler, H., Lewis, M., Yih, W.-t., Rockt{\"a}schel, T., Riedel, S., and
+  Kiela, D. (2020).
+\newblock Retrieval-augmented generation for knowledge-intensive {NLP} tasks.
+\newblock In {\em Advances in Neural Information Processing Systems 33 (NeurIPS
+  2020)}, pages 9459--9474.
+
+\bibitem[Li et~al. 2025]{doc-structrag}
+Li, Z., Chen, X., Yu, H., et~al. (2025).
+\newblock {StructRAG}: Boosting knowledge intensive reasoning of {LLMs} via
+  inference-time hybrid information structurization.
+\newblock In {\em International Conference on Learning Representations (ICLR
+  2025)}.
+
+\bibitem[McInnes et~al. 2017]{hdbscan}
+McInnes, L., Healy, J., and Astels, S. (2017).
+\newblock hdbscan: Hierarchical density based clustering.
+\newblock {\em The Journal of Open Source Software}, 2(11):205.
+
+\bibitem[McInnes et~al. 2018]{umap}
+McInnes, L., Healy, J., and Melville, J. (2018).
+\newblock {UMAP}: Uniform manifold approximation and projection for dimension
+  reduction.
+\newblock arXiv:1802.03426.
+
+\bibitem[Mihindukulasooriya et~al. 2023]{meta-text2kgbench}
+Mihindukulasooriya, N., Tiwari, S., Enguix, C.~F., and Lata, K. (2023).
+\newblock {Text2KGBench}: A benchmark for ontology-driven knowledge graph
+  generation from text.
+\newblock In {\em The Semantic Web -- ISWC 2023}. Springer.
+
+\bibitem[Pan et~al. 2024]{meta-llm-kg-roadmap}
+Pan, S., Luo, L., Wang, Y., Chen, C., Wang, J., and Wu, X. (2024).
+\newblock Unifying large language models and knowledge graphs: A roadmap.
+\newblock {\em IEEE Transactions on Knowledge and Data Engineering},
+  36(7):3580--3599.
+
+\bibitem[Peng et~al. 2025]{meta-graphrag-survey}
+Peng, B., Zhu, Y., Liu, Y., Bo, X., Shi, H., Hong, C., Zhang, Y., and Tang, S.
+  (2025).
+\newblock Graph retrieval-augmented generation: A survey.
+\newblock {\em ACM Transactions on Information Systems}, 44(2).
+
+\bibitem[Sarmah et~al. 2024]{gr-hybridrag}
+Sarmah, B., Mehta, D., Hall, B., Rao, R., Patel, S., and Pasquali, S. (2024).
+\newblock {HybridRAG}: Integrating knowledge graphs and vector retrieval
+  augmented generation for efficient information extraction.
+\newblock In {\em Proceedings of the 5th ACM International Conference on AI in
+  Finance (ICAIF '24)}.
+
+\bibitem[Sarthi et~al. 2024]{doc-raptor}
+Sarthi, P., Abdullah, S., Tuli, A., Khanna, S., Goldie, A., and Manning, C.~D.
+  (2024).
+\newblock {RAPTOR}: Recursive abstractive processing for tree-organized
+  retrieval.
+\newblock In {\em International Conference on Learning Representations (ICLR
+  2024)}.
+
+\bibitem[Shin et~al. 2025]{doc-multidocfusion}
+Shin, J., Park, C., Park, J., et~al. (2025).
+\newblock {MultiDocFusion}: Hierarchical and multimodal chunking pipeline for
+  enhanced {RAG} on long industrial documents.
+\newblock In {\em Proceedings of the 2025 Conference on Empirical Methods in
+  Natural Language Processing (EMNLP)}, pages 20985--21004.
+
+\bibitem[Wang et~al. 2026a]{meta-wildgraphbench}
+Wang, P., Xu, B., Zhang, L., Wang, S., Du, M., Zhu, C., and Mao, Z. (2026a).
+\newblock {WildGraphBench}: Benchmarking {GraphRAG} with wild-source corpora.
+\newblock arXiv:2602.02053.
+
+\bibitem[Wang et~al. 2026b]{gr-archrag}
+Wang, S., Fang, Y., Zhou, Y., et~al. (2026b).
+\newblock {ArchRAG}: Attributed community-based hierarchical
+  retrieval-augmented generation.
+\newblock In {\em Proceedings of the AAAI Conference on Artificial Intelligence
+  (AAAI 2026), vol.\ 40}, pages 15868--15876.
+
+\bibitem[Wu et~al. 2026]{gr-memgraphrag}
+Wu, C., Xiang, Z., Tang, Y., et~al. (2026).
+\newblock {MemGraphRAG}: Memory-based multi-agent system for graph
+  retrieval-augmented generation.
+\newblock arXiv:2606.00610.
+\newblock Accepted at KDD 2026.
+
+\bibitem[Xiang et~al. 2026]{meta-when-graphs-rag}
+Xiang, Z., Wu, C., Zhang, Q., et~al. (2026).
+\newblock When to use graphs in {RAG}: A comprehensive analysis for graph
+  retrieval-augmented generation.
+\newblock In {\em International Conference on Learning Representations (ICLR
+  2026)}.
+
+\bibitem[Xiao et~al. 2025]{meta-graphrag-bench}
+Xiao, Y., Dong, J., Zhou, C., et~al. (2025).
+\newblock {GraphRAG-Bench}: Challenging domain-specific reasoning for
+  evaluating graph retrieval-augmented generation.
+\newblock arXiv:2506.02404.
+
+\bibitem[Zaharia et~al. 2012]{spark-rdd}
+Zaharia, M., Chowdhury, M., Das, T., Dave, A., Ma, J., McCauley, M., Franklin,
+  M.~J., Shenker, S., and Stoica, I. (2012).
+\newblock Resilient distributed datasets: A fault-tolerant abstraction for
+  in-memory cluster computing.
+\newblock In {\em Proceedings of the 9th USENIX Symposium on Networked Systems
+  Design and Implementation (NSDI '12)}, pages 15--28.
+
+\bibitem[Zhang and Soh 2024]{kgc-edc}
+Zhang, B. and Soh, H. (2024).
+\newblock Extract, define, canonicalize: An {LLM}-based framework for knowledge
+  graph construction.
+\newblock In {\em Proceedings of the 2024 Conference on Empirical Methods in
+  Natural Language Processing (EMNLP)}, pages 9820--9836.
+
+\bibitem[Zhang et~al. 2025]{gr-erarag}
+Zhang, F., Huang, Z., Zhou, Y., et~al. (2025).
+\newblock {EraRAG}: Efficient and incremental retrieval augmented generation
+  for growing corpora.
+\newblock arXiv:2506.20963.
+
+\bibitem[Zhong et~al. 2023]{meta-autokgc-survey}
+Zhong, L., Wu, J., Li, Q., Peng, H., and Wu, X. (2023).
+\newblock A comprehensive survey on automatic knowledge graph construction.
+\newblock {\em ACM Computing Surveys}, 56(4):1--62.
+
+\end{thebibliography}

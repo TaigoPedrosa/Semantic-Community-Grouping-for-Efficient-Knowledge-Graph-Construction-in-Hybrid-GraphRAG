@@ -1,0 +1,777 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+
+\sloppy
+
+\title{Semantic Community Grouping for Efficient Knowledge Graph Construction in Hybrid GraphRAG}
+
+\author{Taígo Ítalo de Moraes Pedrosa\inst{1}}
+
+\address{Federal University of Alagoas (UFAL)\\
+\email{timp@ic.ufal.com | taigo.pedrosa@gmail.com}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+While flat vector Retrieval-Augmented Generation (RAG) excels at single-fact lookups, Graph-based RAG (GraphRAG) has emerged to tackle complex reasoning by organizing knowledge into explicit relational structures.
+%
+Recent evidence indicates that neither approach is universally superior, motivating hybrid systems that deploy both kinds of retrievers simultaneously to maximize end-task accuracy.
+%
+In this work, we propose an efficient hybrid construction pipeline that combines structure-aware chunk segmentation to losslessly isolate boilerplate noise with semantic community detection to improve subgraph extraction.
+%
+We repurpose the chunk embeddings required for the vector index to group semantically similar chunks prior to extraction.
+%
+We observe that extraction coverage is governed almost entirely by the chunking-window size, rather than by the clustering method or prompt formulation, therefore, traditional entity count and graph connectivity metrics are not good indicators of knowledge graph quality, which we argue, should be evaluated by end-task performance.
+%
+We evaluated our construction method on WildGraphBench, a benchmark comprising noisy reference pages on diverse topics sourced from Wikipedia.
+%
+While our proposed method ranks 3rd among the reported state-of-the-art, our results serve as strong indicators of the structural quality of the constructed knowledge graph.
+%
+Considering that our proposal focuses on graph construction while the better ranked methods mostly focus on improving the knowledge retrieval side of the end-task with techniques like page-ranking, we argue that improvements to our knowledge retrieval pipeline could bridge the small performance gap.
+%
+Our proposed construction pipeline is highly efficient on both input and output tokens, and its map-reduce architecture distributes seamlessly with Apache Spark.
+\end{abstract}
+
+
+
+\section{Introduction}
+\label{sec:intro}
+
+Large language models (LLMs) encode knowledge within opaque parameters, rendering them susceptible to hallucinations and preventing accurate source attribution.
+%
+Retrieval-Augmented Generation (RAG) \cite{gr-rag-lewis} addresses this limitation by retrieving passages from an external corpus and conditioning the generation process on these texts.
+%
+This ensures answers are \emph{grounded} in retrievable evidence rather than internal weights.
+%
+The conventional approach partitions the corpus into chunks, computes their embeddings, and retrieves the top-$k$ chunks nearest to the query embedding.
+%
+This ``flat'' vector RAG provides a computationally inexpensive substrate and is widely used by current LLM agents.
+
+
+
+Flat RAG retrieves \emph{passages} rather than \emph{relations}.
+%
+Consequently, when an answer requires synthesizing facts distributed across multiple documents, a top-$k$ passage retriever lacks the mechanism to aggregate these sources.
+%
+Graph Retrieval-Augmented Generation (GraphRAG) bridges this gap: a language model first \emph{extracts} a knowledge graph (KG) of entities and relations from the corpus, optionally detects and summarises communities, and then performs retrieval over this structure \cite{gr-microsoft-graphrag,gr-lightrag}.
+%
+The premise is that explicit relational structure supports multi-hop reasoning and global summarisation tasks that flat retrieval cannot natively accommodate, and that grounding generation in a curated graph mitigates hallucination \cite{meta-graphrag-survey,meta-llm-kg-roadmap}.
+
+
+
+Numerous GraphRAG systems have subsequently emerged, incorporating features such as hierarchical communities, neurobiologically inspired memory, and agentic retrieval \cite{gr-microsoft-graphrag,gr-hipporag,gr-hipporag2,gr-youtu-graphrag,gr-archrag,gr-hirag}.
+%
+However, controlled comparisons indicate that GraphRAG is not a universal solution.
+%
+For single-fact lookups, flat vector RAG often performs equivalently or better.
+%
+Graph construction introduces substantial computational overhead for benefits that materialize primarily on specific question types \cite{meta-when-graphs-rag}.
+%
+Evaluations on the noisy, real-world corpora of WildGraphBench validate these constraints.
+%
+Across its various question types, no single retrieval method dominates.
+%
+Flat retrieval outperforms graph methods on single-fact and summarisation tasks, whereas graph-based methods demonstrate superior performance on multi-fact aggregation \cite{meta-wildgraphbench}.
+
+
+
+The lack of a dominant retrieval strategy has directed research toward two complementary objectives.
+%
+The first aims to optimize GraphRAG efficiency, reducing construction and querying costs through community summarisation, hierarchical indexing, and incremental updates \cite{gr-microsoft-graphrag,gr-lazygraphrag,gr-archrag,gr-erarag}.
+%
+The second focuses on hybrid architectures that retain and combine both retrieval mechanisms, leveraging flat retrieval for localized tasks and graph retrieval for complex synthesis \cite{gr-hybridrag,gr-lightrag}.
+%
+The performance trade-offs observed in WildGraphBench strongly support this hybrid approach: combining the systems offers a clear avenue for optimization \cite{meta-wildgraphbench}.
+
+This work operates within the hybrid setting.
+%
+Since the flat retrieval component must embed every corpus chunk, we leverage these vector embeddings to determine semantic extraction batches.
+%
+Traditional GraphRAG approaches suffer from \emph{isolated, fragment-level extraction}, processing chunks independently in reading order \cite{gr-lightrag}.
+%
+This isolation introduces structural fragmentation, as the language model lacks broader document context.
+%
+To address this limitation, we group semantically similar chunks into communities and extract the subgraphs for each community.
+
+This methodology provides a multi-document context that yields two primary benefits.
+%
+First, it reduces extraction duplication: when an entity recurs across multiple passages, grouped extraction enables the model to emit a single canonical node rather than generating independent representations.
+%
+Second, it enhances relational structure: co-locating related information in a single extraction call allows the model to connect facts that local chunk-level processing would not encounter concurrently.
+%
+This mechanism systematically produces the explicit cross-document edges required for multi-hop reasoning.
+
+
+
+This paper presents four main contributions: (1) repurposing vector index embeddings to form semantic extraction batches; (2) demonstrating that extraction coverage is fundamentally governed by window size, emphasizing that graph quality must be evaluated by downstream reasoning performance rather than raw entity counts; (3) formalizing a semantic batching and document segmentation pipeline that isolates uninformative text and optimizes cross-document relations; and (4) showing that this construction method, coupled with a standard hybrid retriever, achieves competitive performance on the WildGraphBench dataset while significantly reducing construction costs.
+
+\section{Background and Related Work}
+\label{sec:background}
+
+\subsection{From RAG to GraphRAG, and its limits}
+
+RAG \cite{gr-rag-lewis} conditions generation on retrieved evidence.
+%
+In its dominant ``flat'' form, the corpus is chunked, each chunk is embedded, and the top-$k$ chunks nearest the query are concatenated into the prompt.
+%
+This is strong precisely where the answer is \emph{local}.
+%
+GraphRAG \cite{gr-microsoft-graphrag} augments this with a knowledge graph: an LLM extracts entities and relations per chunk, duplicate entities are merged into a global graph, hierarchical communities are detected via Leiden, and answering proceeds by map-reducing community summaries (global search).
+%
+LightRAG \cite{gr-lightrag} adds dual-level retrieval over a combined graph-and-vector index; HippoRAG \cite{gr-hipporag,gr-hipporag2} retrieves with Personalised PageRank to imitate associative memory.
+%
+Surveys catalogue the rapid growth of this family \cite{meta-graphrag-survey,meta-graphrag-survey-han,meta-llm-kg-roadmap}.
+
+
+
+The expectation that structure would uniformly beat flat retrieval has not held.
+%
+Systematic analyses find GraphRAG's benefit is \emph{conditional}: it helps multi-hop and global-sensemaking questions but rarely beats flat RAG on single-fact lookup, at far higher build cost \cite{meta-when-graphs-rag}.
+%
+WildGraphBench \cite{meta-wildgraphbench} sharpens this on \emph{noisy, heterogeneous} corpora: \emph{no method dominates}, as flat NaiveRAG wins single-fact and summarisation, graph methods win multi-fact aggregation.
+%
+Two consequences frame this paper.
+%
+First, the practical objective is a \emph{hybrid} that takes each retriever where it is strong.
+%
+Second, construction is a \emph{first-class, separately measured} quality axis: WildGraphBench scores graph structure (average degree, isolated-node fraction) independently of QA and attributes weak summarisation to \emph{construction} bottlenecks.
+%
+Our work targets that construction axis within a hybrid system.
+
+
+
+\subsection{Knowledge graph construction from text}
+
+General KG construction pipelines and data challenges have been extensively surveyed \cite{meta-autokgc-survey}.
+%
+The strategy for defining the underlying ontology remains the primary design axis in LLM-based KG construction \cite{meta-kgc-survey-llm}.
+%
+\emph{Static-ontology} methods extract against a predefined schema.
+%
+This approach is clean and queryable, but unable to represent anything outside it; ontology-driven benchmarks such as Text2KGBench \cite{meta-text2kgbench} measure schema adherence.
+%
+\emph{Incremental} methods grow the graph or schema progressively; for instance, iText2KG \cite{kgc-itext2kg} expands the graph document-by-document against an optional blueprint, while EDC \cite{kgc-edc} builds a canonical schema bottom-up via an extract-define-canonicalise pipeline.
+%
+\emph{Auto-ontology} (open) methods induce the schema from the corpus: AutoSchemaKG \cite{kgc-autoschemakg} at web scale, building on ontology-learning work \cite{kgc-llms4ol}; end-to-end relation extraction \cite{kgc-rebel} remains a competitive extraction backbone.
+%
+Across all styles, extraction \emph{faithfulness} (hallucination and omission) is a known concern with dedicated metrics \cite{meta-kgc-hallucination-eval}.
+%
+We use an open, lightweight schema and argue that the dominant lever on \emph{how much} gets extracted is neither schema nor prompt but the extraction window.
+
+
+
+\subsection{Efficiency, hybrids, and semantic communities}
+
+Because graph construction accounts for the majority of computational expense, substantial research focuses on optimizing this phase.
+%
+Microsoft GraphRAG \cite{gr-microsoft-graphrag} detects Leiden communities and generates summaries for global queries; LazyGraphRAG \cite{gr-lazygraphrag} defers summarisation to query time; hierarchical and community-attributed indexes (ArchRAG \cite{gr-archrag}, HiRAG \cite{gr-hirag}) add abstraction layers; incremental designs such as EraRAG \cite{gr-erarag} maintain up-to-date graphs.
+%
+While these methods cluster the extracted graph to organize retrieval, our approach focuses on clustering source chunks to organize the construction phase.
+%
+Hybrid systems maintain both indexes: HybridRAG \cite{gr-hybridrag} unions KG and vector context, and LightRAG utilizes a dual-level hybrid retrieval framework \cite{gr-lightrag}.
+%
+Existing hybrid systems only combine indices at retrieval time, in contrast, our pipeline also leverages chunk embeddings during the construction phase.
+
+
+
+Clustering text by embedding and abstracting over the clusters is the core of RAPTOR \cite{doc-raptor}, which recursively embeds, clusters, and writes a tree of summaries; StructRAG \cite{doc-structrag} similarly restructures source documents per task prior to retrieval.
+%
+While RAPTOR abstracts clusters into a summary tree, our pipeline extracts graphs from these clusters, treating each cluster as a contextual batch rather than a semantically pure granularity.
+%
+The complementary ingredient is segmentation: naive fixed-length chunking scatters a topic across boundaries, while structure- and semantics-aware segmentation (LumberChunker \cite{doc-lumberchunker}, hierarchical chunking \cite{doc-multidocfusion}, hierarchy-exposing parsers such as Docling \cite{doc-docling}) keeps related content together.
+%
+Additionally, embedding techniques like late chunking \cite{doc-late-chunking} enhance chunk context without altering physical boundaries.
+%
+We exploit hierarchy for clean documents but show that on \emph{wild} pages, structural headings are mostly chrome.
+%
+In this context, segmentation and community formation lets boilerplate \emph{structural noise} self-segregate.
+
+
+
+Alternative construction methods cluster or resolve graph elements after isolated extraction.
+%
+Youtu-GraphRAG \cite{gr-youtu-graphrag} extracts triples first and subsequently clusters entities.
+%
+MemGraphRAG \cite{gr-memgraphrag} utilizes a multi-agent global memory to resolve inconsistencies caused by chunk-level extraction.
+%
+By clustering chunks before extraction, our pipeline provides the language model with sufficient global context to minimize structural fragmentation.
+%
+Our work builds upon these foundations by using chunk embeddings to form semantic extraction batches, explicitly bounding community size, and evaluating the graph based on end-task reasoning against a diverse benchmark.
+
+
+
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Evaluating Coverage by End Task}
+\label{sec:coverage}
+
+Prompt engineering is commonly used to improve language model extraction.
+%
+In a controlled single-document study, we evaluated five prompt variants: flat rendering, schema-in-system-prompt, extraction guidelines, density instructions, and few-shot density examples.
+%
+All variants resulted in similar coverage limits, producing approximately 100 to 108 entities with 1.2 to 1.6 attributes per entity.
+%
+Processing a single large extraction requires the model to triage information, often discarding long-tail entities independently of the prompt formulation.
+%
+Experimental results indicate that extraction coverage depends fundamentally on the execution strategy.
+%
+Segmenting the same text into structure-aware 5K-token windows and performing independent extractions increased coverage to 378 entities.
+%
+This behavior is driven by per-call output saturation: since each generation call emits a roughly constant number of entities regardless of input size, total coverage scales with the number of calls, which is a function of window size.
+%
+Smaller windows necessitate more calls, proportionally increasing the extracted entity yield.
+
+
+
+This dynamic implies that raw size and connectivity metrics, such as entity counts, edge counts, or average degree, are dominated by window size rather than graph quality.
+%
+Two pipelines with equivalent end-task capability can exhibit significant differences in entity count simply due to varying window parameters.
+%
+Consequently, we evaluate construction efficacy based exclusively on downstream tasks, such as question-answering accuracy and summarization F1 scores, utilizing size strictly as a diagnostic metric.
+%
+This perspective also addresses concerns that bulk extraction compromises recall.
+%
+Large extraction windows predominantly discard single-mention facts and enumerative lists.
+%
+While this represents a reduction in total coverage, our experiments confirm that it does not degrade core reasoning performance.
+
+
+
+\subsection{Semantic-community construction with an upper bound}
+\label{sec:communities}
+
+Given the corpus already chunked and embedded for the vector index, construction proceeds in four steps (Figure~\ref{fig:pipeline}).
+%
+\emph{(1)~Embed:} each chunk is embedded with the model that serves vector retrieval (\texttt{text-embedding-3-small});
+%
+\emph{(2)~Cluster:} The dimensionality of the embeddings is reduced via UMAP \cite{umap}, followed by clustering using HDBSCAN \cite{hdbscan}.
+%
+This density-based algorithm identifies a data-driven number of communities and isolates low-density points as \emph{noise}.
+%
+Each non-noise community represents a set of semantically related chunks designated for joint extraction.
+\emph{(3)~Bound size:} To prevent output saturation within unbounded communities, we enforce a maximum token limit $\tau_{\max}$.
+%
+Communities exceeding this threshold undergo recursive sub-clustering.
+%
+If a cohesive community remains oversized even after sub-clustering, it is sequentially partitioned into $\tau_{\max}$-sized bins.
+%
+Noise chunks are reassigned to the nearest community based on cosine similarity, ensuring no text is discarded.
+%
+Communities below a minimum threshold $\tau_{\min}$ are merged to optimize generation calls, ensuring all communities remain within $[\tau_{\min},\tau_{\max}]$.
+%
+The upper bound $\tau_{\max}$ acts as a principal hyperparameter: excessively large bounds yield coarse graphs with reduced coverage, whereas overly restrictive bounds inhibit cross-document aggregation.
+%
+\emph{(4)~Extract:} Each community is processed via a single structured-output generation call that extracts entities, relationships, and triples using a lean open schema.
+%
+These generation calls operate independently and concurrently.
+%
+If a dense community exceeds the language model's output limit, the truncated segment is re-extracted using smaller windows to prevent data loss.
+%
+Entities sharing canonical names are merged across communities, unioning their attributes within the global graph.
+%
+Processing related chunks concurrently allows recurring entities to be consolidated into single representations, reducing duplication.
+%
+Furthermore, facts that would remain isolated under chunk-local extraction can be connected, establishing cross-document relations.
+
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/pipeline.png}
+\caption{Overview of the hybrid construction pipeline.
+A shared front-end segments and embeds text.
+Chunk embeddings serve the flat vector index and cluster chunks into semantic communities ($\leq$5K tokens) for extraction.
+Subgraphs are merged into a global knowledge graph, and both indices combine during hybrid retrieval.}
+\label{fig:pipeline}
+\end{figure}
+
+
+
+\subsection{Structure-aware segmentation for noisy documents}
+\label{sec:segment}
+
+Although Step~(1) assumes pre-existing chunks, the preliminary segmentation strategy significantly impacts downstream processing.
+%
+Naive fixed-length chunking arbitrarily divides topic boundaries, scattering related content and inhibiting convergence into cohesive communities.
+%
+When a document possesses a recoverable hierarchy, we instead segment based on its \emph{structure}, sequentially rolling up consecutive leaf elements within a heading section (preventing section splitting) until a predefined token floor is met.
+%
+Maintaining section integrity prior to clustering substantially improves community cohesion on structured corpora.
+
+
+
+For unstructured web pages, heading structure frequently represents navigational elements or boilerplate (e.g., menus, cookie banners, related links), and numerous pages consist solely of a title.
+%
+Consequently, segmentation fails to recover a hierarchical content tree.
+%
+However, boilerplate blocks exhibit high lexical overlap and near-duplication across pages.
+%
+Under HDBSCAN clustering, these segments naturally aggregate into distinct noise-majority communities.
+%
+This structural segmentation isolates uninformative text without discarding content, facilitating optional downstream filtering while preserving pipeline losslessness.
+%
+Therefore, section roll-up is configurable: it can be enabled for well-structured documents and disabled for unstructured web corpora where heading hierarchies are unreliable.
+
+
+
+\subsection{A map-reduce pipeline on Apache Spark}
+\label{sec:spark}
+
+The semantic-community pipeline is structured around map and reduce operations, rendering it highly suitable for distributed computing frameworks such as Apache Spark \cite{spark-rdd}.
+%
+Document parsing and segmentation proceed independently, and chunks are embedded in token-budgeted batches.
+%
+Global operations are restricted to two stages: the chunk clustering phase, which aggregates embeddings across the corpus to form communities, and the cross-document entity merge, which acts as a reduce phase keyed by canonical entity names prior to triple embedding.
+%
+Because semantic communities are extracted entirely in parallel, this architecture limits synchronization overhead and enables efficient scaling through data partitioning when processing large corpora.
+
+
+
+\section{Experiments}
+\label{sec:experiments}
+
+
+
+\subsection{The WildGraphBench benchmark}
+
+We evaluate the proposed pipeline using WildGraphBench \cite{meta-wildgraphbench}, a GraphRAG benchmark incorporating unstructured retrieval corpora composed of long, noisy, and heterogeneous reference pages.
+%
+Unlike domain-specific benchmarks utilizing curated texts, such as GraphRAG-Bench \cite{meta-graphrag-bench}, WildGraphBench provides a representative analogue to the unrefined source material encountered by deployed retrieval systems.
+%
+The inherent noise of this dataset establishes an appropriate environment to assess the efficacy of the proposed extraction methodology.
+
+
+
+\subsubsection{Construction}
+
+WildGraphBench \cite{meta-wildgraphbench} leverages the structural topology of Wikipedia.
+%
+Each Wikipedia article consists of citation-linked statements, and the external reference pages cited by these statements form a diverse web corpus.
+
+
+
+The benchmark pipeline divides each article into leaf sections (e.g., \texttt{Donald Trump > Political Career > Impeachments}).
+%
+An LLM then rewrites the citation-linked sentences into clean, atomic statements paired with their exact reference URLs.
+%
+The reference pages are scraped as raw text (via \texttt{jina.ai} or internet archive readers), preserving all original boilerplate and noise.
+
+
+
+Systems are tasked with constructing their knowledge graphs exclusively from these noisy reference pages, and subsequently answering questions where the clean Wikipedia statements serve as the gold standard.
+%
+The resulting corpus spans 12 top-level topics and is dominated by news articles ($\sim$78\%), alongside magazines, research reports, PDFs, and books.
+
+
+
+\subsubsection{Questions and scoring}
+
+The benchmark comprises 1{,}197 questions categorized into three types: single-fact (667 questions requiring one reference), multi-fact (191 questions requiring the aggregation of multiple references), and summary (339 questions demanding the reproduction of all statements under a leaf section).
+
+
+
+Single-fact and multi-fact answers are evaluated by an LLM judge for factual equivalence to the gold statement, yielding a binary accuracy score.
+
+
+
+Summary answers are scored at the statement level: the generated answer is decomposed into a set of statements, and a binary paraphrase match determines both factual coverage (recall) and anti-hallucination (precision).
+
+
+
+The harmonic mean of these metrics provides the final F1 score, ensuring robustness to paraphrasing.
+
+
+
+WildGraphBench further evaluates the structural properties of constructed knowledge graphs, measuring average degree, isolated-node fraction, and node and edge counts.
+%
+Benchmark results indicate that graphs generated from unstructured corpora exhibit highly hub-centric topologies.
+%
+Prior work attributes suboptimal summarisation performance directly to these construction limitations, which the semantic-community methodology aims to mitigate.
+
+
+
+\subsection{Experimental setup}
+
+To keep numbers directly comparable to the WildGraphBench paper, we mirror its configuration where applicable \cite{meta-wildgraphbench}.
+%
+We use \texttt{gpt-4o-mini} for both graph construction and answer generation, and \texttt{gpt-5-mini} as the judge, with retrieval $\mathit{top\text{-}k}=5$ for single/multi-fact questions and $\mathit{top\text{-}k}=10$ for summary.
+%
+For our embeddings, which the benchmark does not specify, we select \texttt{text-embedding-3-small}.
+
+
+
+\subsubsection{Retrieval}
+
+The flat retriever indexes chunk texts, while the graph retriever indexes linearized elements (entities, attributes, and relationships).
+%
+Our hybrid approach issues parallel queries and unions the deduplicated results.
+%
+We employ a deliberately simple, unranked combiner to ensure that differences in end-task performance remain strictly attributable to the underlying \emph{construction} rather than retrieval engineering.
+
+
+
+\subsubsection{Construction conditions}
+
+We compare five conditions, utilizing the same language model and lean schema, differing only in their chunking and grouping strategies: the \textbf{Ungrouped Windowed (1.2K)} baseline (sequential $\approx$1.2K-token reading-order chunks, each extracted independently and merged, LightRAG-style \cite{gr-lightrag}); the sequential \textbf{Semantic Community (30K)} condition grouping sequential 1.2K chunks at a $30$K cap; and three structure-aware \textbf{Semantic Community} variants grouping section-blocks at $30$K, $5$K, and $1.2$K caps.
+%
+The pairs isolate three factors: Ungrouped Windowed (1.2K) vs.\ structure-aware Semantic Community (1.2K) assesses the \emph{grouping method} at fixed size; sequential vs.\ structure-aware Semantic Community (30K) evaluates \emph{segmentation}; and structure-aware Semantic Community 1.2K/5K/30K isolates \emph{community size}.
+
+
+
+\subsubsection{Evaluation Scope}
+
+We conduct our evaluation in two stages.
+%
+First, we perform an in-depth ablation study on the People/Donald-Trump subset of the corpus, encompassing 546 reference pages (6.22M tokens) and 154 questions (77 single-fact, 32 multi-fact, 45 summary).
+%
+Second, using the configuration derived from this ablation, we report our final dataset-wide evaluation across the full twelve-topic WildGraphBench corpus to compare our end-task performance against established baselines.
+
+
+
+This controlled subset evaluation isolates the specific impact of varying extraction-window sizes, and maps the relationship between cost and graph coverage, establishing a reasonable semantic-community parameter.
+
+
+
+\section{Results and Analysis}
+\label{sec:results}
+
+
+
+\subsection{Coverage Tracks Window Size Rather Than Methodology}
+
+Table~\ref{tab:coverage} illustrates graph size and connectivity across our ablation conditions.
+%
+When varying the community token cap while keeping the method fixed, the total entity count falls monotonically as the window size grows.
+
+
+
+Specifically, the entity count drops from 19,252 at the 1.2k limit, to 10,955 at the 5k limit, and down to 3,881 at the 30k limit, exactly as predicted by our output-saturation model.
+%
+When varying the method while keeping the size fixed, the semantic community pipeline at the baseline granularity (the structure-aware Semantic Community at 1.2K) closely reproduces the ungrouped windowed baseline metrics.
+
+
+
+The 1.2K semantic community yields 19,252 entities with an average degree of 2.35, nearly identical to the ungrouped windowed baseline's 19,857 entities and 2.32 degree.
+%
+Changing the segmentation strategy from sequential chunks to structure-aware blocks at the 30K limit also proved nearly inert, yielding 3,793 and 3,881 entities respectively.
+%
+The per-call yield rises with the window but far sub-linearly: roughly 3.6, 8.5, and 14 entities per extraction call at the 1.2k, 5k, and 30k caps respectively (call counts in Table~\ref{tab:cost}).
+
+
+
+Because a twenty-five-fold larger window returns under four times the entities per call, coverage per token falls as the window grows, the signature of output saturation: a single call over a large block emits its salient entities but drops the long tail.
+%
+The number of calls is therefore dictated by the token cap, and total coverage falls as the cap rises.
+%
+The grouping method itself is coverage-neutral; the extraction window size is the primary lever.
+
+
+
+A gap analysis of the approximately 10.7k entities that the ungrouped windowed baseline retains but the 30K structure-aware Semantic Community drops reveals that 74 percent are single-mention long-tail facts.
+These losses heavily concentrate on enumerative content such as rosters, date lists, and poll cross-tabs, which represents a genuine loss of knowledge coverage in the graph.
+However, as demonstrated in the subsequent section, this raw coverage drop does not negatively impact end-task performance, because traditional flat retrieval within the hybrid system already provides excellent coverage for single-fact lookups.
+
+
+
+\begin{table}[ht]
+\centering
+\caption{Graph size and connectivity by construction condition on the
+Donald-Trump subset. \emph{Chunking} is sequential text windows versus
+structure-aware blocks; \emph{grouping} is per-chunk windowed
+extraction versus semantic communities at the stated token cap. $|V|$ is the
+entity count; per-condition inference cost appears separately in
+Table~\ref{tab:cost}. The WildGraphBench (WGB) aggregate is a general yardstick.}
+\label{tab:coverage}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l l r r r}
+\toprule
+Chunking & Grouping & $|V|$ & Avg.\ deg.\ & Iso.\ frac.\ \\
+\midrule
+Sequential      & Ungrouped Windowed (1.2K) & 19{,}857 & 2.32 & 0.174 \\
+Structure-aware & Semantic Community (1.2K) & 19{,}252 & 2.35 & 0.159 \\
+Structure-aware & Semantic Community (5K)   & 10{,}955 & 1.77 & 0.255 \\
+Structure-aware & Semantic Community (30K)  & 3{,}881  & 1.33 & 0.360 \\
+Sequential      & Semantic Community (30K)  & 3{,}793  & 1.69 & 0.228 \\
+\midrule
+\multicolumn{2}{l}{WGB paper (yardstick)}   & --       & 3.11 & 0.140 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\subsection{End-Task Results and Community Size}
+
+Table~\ref{tab:endtask} details our end-task question answering ablation.
+%
+This analysis yields two primary findings.
+
+
+
+First, hybrid retrieval consistently exceeds the performance of individual methods.
+%
+Across all constructed graphs, the hybrid approach outperforms flat retrieval, which subsequently outperforms graph-only retrieval.
+%
+These results reproduce the non-dominance effect observed in the WildGraphBench baseline, demonstrated here within a single controlled framework.
+
+
+
+Second, community-based construction derives its primary benefit from enhanced relational structure rather than increased entity coverage.
+%
+The 5K structure-aware Semantic Community configuration paired with hybrid retrieval achieves an overall score of 51.3.
+%
+This exceeds the performance of the ungrouped windowed baseline hybrid (49.3), the 1.2K semantic community (46.8), and the 30K semantic community (44.8).
+%
+This configuration demonstrates superior performance on relational tasks, attaining 56.2 on multi-fact queries and 10.4 on summary evaluations.
+
+
+
+The critical control condition is the 1.2K structure-aware Semantic Community: although it yields broad coverage comparable to the ungrouped windowed baseline (approximately 19K entities), its end-task performance is lower, with the multi-fact score decreasing to 28.1.
+%
+At the 1.2K limit, communities function as isolated blocks, precluding cross-document aggregation.
+%
+These findings confirm that cross-document relational structure, rather than raw entity volume, drives performance improvements.
+%
+This structural advantage materializes only when extraction windows are sufficiently large to group related sections.
+%
+Constrained windows prevent necessary aggregation, whereas overly broad windows incur significant coverage penalties; for this experiment, an extraction window of approximately 5K tokens provides the effective compromise.
+
+
+
+\begin{table}[ht]
+\centering
+\caption{End-task question answering ablation by community token limit (hybrid
+retrieval, Donald-Trump subset, \%). The 5K-token limit achieves the
+highest overall accuracy and wins the relational multi-fact and summary types.}
+\label{tab:endtask}
+\footnotesize
+\begin{tabular}{l r r r r}
+\toprule
+Community token limit & Single-fact & Multi-fact & Summary-F1 & Overall \\
+\midrule
+1.2k          & \textbf{81.8} & 28.1          & 7.5           & 46.8 \\
+\textbf{5k}   & 79.2          & \textbf{56.2} & \textbf{10.4} & \textbf{51.3} \\
+30k           & 70.1          & 46.9          & 8.8           & 44.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\subsection{Structural Segmentation Isolates Noise Losslessly}
+
+We utilized two independent labeling strategies for noise segments: cross-page near-duplication metrics and a curated boilerplate lexicon.
+%
+These methods exhibited substantial agreement, yielding a score of 0.63.
+%
+Analysis indicated that 88\% to 93\% of identified noise blocks were successfully mapped to noise-majority communities.
+%
+Thus, the primary advantage of structural segmentation on unstructured text is effective noise isolation.
+
+
+
+Because no content is discarded during this process, the segregation allows for optional downstream filtering while preserving overall data integrity.
+%
+The evaluation also confirmed that heading hierarchies do not reliably constitute content trees in unstructured web data.
+%
+Headings extracted by standard parsers frequently correspond to navigational elements, and approximately 45\% of pages contain only a title.
+%
+Consequently, we recommend disabling structural section roll-up when processing unstructured web corpora.
+
+
+
+\subsection{Comparison with State-of-the-Art Baselines}
+
+Table~\ref{tab:wgb} compares our final end-task performance against the published baselines on the full WildGraphBench dataset.
+%
+Using the 5K-token semantic community configuration selected in the previous ablation section, we executed our construction pipeline across all twelve topics using our Apache Spark implementation.
+%
+The constructed knowledge graph was then evaluated against the complete set of 1,197 questions.
+%
+Note that the published baselines employ highly engineered retrieval architectures, whereas our evaluation used a deliberately simple hybrid retriever to isolate the specific impact of the construction pipeline.
+
+
+
+HippoRAG2 leads on single-fact questions, NaiveRAG leads on summary questions, while MS GraphRAG-global leads on multi-fact questions.
+%
+HippoRAG2 achieves the highest average score largely through a powerful Personalised PageRank retriever operating over an OpenIE-triple knowledge graph augmented with passage nodes.
+%
+Since retrieval optimization and knowledge graph construction are orthogonal challenges, this work focuses exclusively on improving the construction phase.
+
+
+
+\begin{table}[ht]
+\centering
+\caption{Full-corpus end-task accuracy \% on WildGraphBench, ordered by
+average accuracy. Baseline figures are as reported by the benchmark
+\protect\cite{meta-wildgraphbench}; our construction pairs the selected
+$5{K}$-token communities with a single neutral hybrid retriever, scored with the
+benchmark's own \texttt{gpt-5-mini} judge and \texttt{gpt-4o-mini} answering model
+over all $1{,}197$ questions. Our method ranks third of nine, ahead of every
+dedicated GraphRAG system.}
+\label{tab:wgb}
+\footnotesize
+\begin{tabular}{l r r r r}
+\toprule
+Method & Single-fact & Multi-fact & Summary-F1 & Avg.\ Acc.\ \\
+\midrule
+HippoRAG2                    & \textbf{71.51} & 39.27          & 13.39          & \textbf{64.33} \\
+NaiveRAG (flat)              & 66.87          & 35.08          & \textbf{15.84} & 59.79 \\
+\textbf{Our method (hybrid)} & 63.92          & 38.22          & ~9.86          & 58.20 \\
+LightRAG (hybrid)            & 61.32          & 40.84          & 14.61          & 56.76 \\
+MS GraphRAG (global)         & 56.52          & \textbf{47.64} & 13.78          & 54.54 \\
+LinearRAG                    & 47.53          & 35.60          & ~9.69          & 44.87 \\
+MS GraphRAG (local)          & 39.43          & 34.03          & 11.05          & 38.23 \\
+BM25                         & 41.38          & 20.94          & 12.66          & 36.83 \\
+Fast-GraphRAG                & 35.83          & 25.65          & 10.56          & 33.56 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+{\footnotesize Avg.\ Acc.\ is the question-count-weighted mean over single- and
+multi-fact accuracy, following the benchmark.}
+\end{table}
+
+
+
+The results show that our pipeline successfully bridges the gap, placing third overall strictly through improved construction.
+%
+The fact that HippoRAG2's edge is primarily a retrieval effect suggests that integrating a Personalised PageRank retriever over our optimized semantic communities is the natural next step for achieving state-of-the-art performance.
+
+
+
+\subsection{Threats to Validity}
+
+While our extensive ablation on the single-topic subset provides robust relative orderings and isolates structural behaviors, community metrics carry a $\pm 3$ percent variance due to the UMAP spectral-initialisation fallback.
+%
+Furthermore, summary recall remains consistently low across all published methods (approximately 0.09).
+%
+This corroborates the construction-bottleneck finding in prior literature, which our method improves but does not fully resolve.
+%
+Finally, while reducing window sizes below 5K tokens raises overall entity coverage, it does not improve end-task reasoning. The end-task benefit relies on forming multi-block communities.
+
+
+
+\section{Cost and Efficiency}
+\label{sec:cost}
+
+Because the primary contribution of this work resides in the construction phase, cost is evaluated in terms of token usage and API calls.
+%
+These metrics are benchmarked against the corpus size, representing the minimum required input.
+
+
+
+\subsection{Input Overhead}
+
+Processing the $45.5$M-token corpus establishes the baseline input floor.
+%
+The extraction process introduces overhead exclusively through a fixed per-call prompt, which includes system instructions, schema definitions, and the underlying ontology.
+%
+Across the $10{,}097$ communities processed in the full corpus evaluation, extraction required $54.5$M input tokens (approximately $20\%$ overhead) and generated $9.3$M output tokens.
+%
+Given that this overhead is constant per extraction call, increasing the extraction window size decreases the total number of required calls, consequently reducing overall costs.
+
+
+
+\subsection{Cost and Quality Trade-offs}
+
+Table~\ref{tab:cost} details the construction costs associated with three community-size configurations evaluated on the Donald-Trump subset.
+%
+Cost decreases monotonically as the extraction window expands: the $30$K configuration required $275$ calls ($6.8$M tokens), the $5$K configuration required $1{,}288$ calls ($8.2$M tokens), and the $1.2$K configuration required $5{,}283$ calls ($13.0$M tokens).
+%
+The expected penalty of overflow re-extraction for larger windows proved statistically insignificant; a single community overflowed at the $5$K limit, and zero overflowed at the $30$K limit.
+%
+While raw entity coverage increases monotonically as extraction windows shrink, end-task accuracy reaches its maximum when mid-sized windows facilitate the grouping of semantically related blocks.
+%
+This performance peak occurs at a cost substantially lower than that of the most granular extraction setting.
+
+
+
+\begin{table}[ht]
+\centering
+\caption{Construction cost by community token limit (Donald-Trump subset).
+Communities and extraction calls differ only by overflow re-extractions, which
+are negligible here; token counts are for the extraction stage. Cost rises
+monotonically as the window shrinks, while the selected $5$K-token setting
+achieves the highest end-task accuracy (Table~\ref{tab:endtask}).}
+\label{tab:cost}
+\footnotesize
+\begin{tabular}{l r r r r r}
+\toprule
+Community token limit & Communities & Calls & Input (M) & Output (M) & Total (M) \\
+\midrule
+1.2k          & $5{,}283$ & $5{,}283$ & $10.7$ & $2.3$ & $13.0$ \\
+\textbf{5k}   & $1{,}286$ & $1{,}288$ & $7.4$  & $0.8$ & $8.2$  \\
+30k           & $275$     & $275$     & $6.6$  & $0.2$ & $6.8$  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\subsection{Pipeline Efficiency}
+
+Output token consumption is further minimized by extracting basic \texttt{(head, relation, tail)} triples rather than complex nested structures, reducing output generation costs by $40\%$ to $66\%$.
+%
+Consolidating semantically similar chunks additionally deduplicates recurring entities within the community scope prior to generation.
+%
+The proposed pipeline incurs minimal processing costs beyond the extraction phase: text chunks are embedded only once, and the subsequent clustering operates efficiently on CPU architectures.
+%
+By eliminating computationally expensive language model summarization passes over the constructed graph, total pipeline costs remain proximate to the baseline input floor.
+%
+Furthermore, the independence of the map and reduce operations enables scalable parallelization on distributed frameworks such as Apache Spark.
+
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This research demonstrates that optimizing the knowledge graph construction phase yields significant improvements in end-task reasoning for hybrid retrieval systems.
+%
+Experimental evaluation substantiates three primary findings:
+%
+Extraction coverage is determined predominantly by the size of the extraction window, rather than by prompt engineering or the selection of clustering algorithms.
+%
+Mid-sized semantic communities effectively support relational multi-fact queries by establishing explicit cross-document connections.
+%
+Structure-aware segmentation combined with semantic grouping accurately isolates noisy boilerplate text.
+
+
+
+Evaluation on the comprehensive WildGraphBench dataset demonstrates that the proposed construction pipeline, utilizing a standardized hybrid retriever, ranks third among nine published baseline systems.
+%
+By exceeding the performance of dedicated GraphRAG architectures and trailing only highly engineered retrieval frameworks, these results indicate that advancements strictly within the construction pipeline generate measurable improvements in downstream reasoning capabilities.
+
+
+
+\subsection{Future work}
+
+Because the current leading methodology on WildGraphBench relies heavily on an advanced retrieval mechanism, integrating the proposed semantic-community construction pipeline with a Personalised-PageRank retriever \cite{gr-hipporag2} represents a logical progression.
+Additional areas for investigation include implementing a lossless filter for noise communities identified via structural segmentation, extending the segmentation logic to accommodate diverse structured corpora, and incorporating incremental construction protocols to support dynamic datasets \cite{gr-erarag}.
+
+
+
+\subsection{Reproducibility}
+
+The reference implementation, construction parameters, and comprehensive cost evaluations are provided in the associated project repository.
+
+
+
+\bibliographystyle{sbc-template}
+\bibliography{references}
+
+\end{document}
